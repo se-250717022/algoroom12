@@ -1,0 +1,12 @@
+{
+  "name": "algoroom-cloudinary-cleanup",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node cleanup.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}
