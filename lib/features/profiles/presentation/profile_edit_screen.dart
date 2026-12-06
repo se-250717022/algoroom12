@@ -108,17 +108,16 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
       } else {
         context.go('/account');
       }
-    } catch (error) {
-      if (mounted) {
-        setState(
-          () => _message = error is CloudinaryException
-              ? strings.photoUploadFailed
-              : strings.profileSaveFailed,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+   } catch (error, stackTrace) {
+  debugPrint('PROFILE SAVE ERROR: $error');
+  debugPrint('PROFILE SAVE STACK: $stackTrace');
+
+  if (mounted) {
+    setState(() => _message = error.toString());
+  }
+} finally {
+  if (mounted) setState(() => _busy = false);
+}
   }
 
   Future<void> _pickPhoto(AppLocalizations strings) async {
