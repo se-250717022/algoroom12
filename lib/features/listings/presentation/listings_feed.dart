@@ -51,11 +51,15 @@ class _ListingsFeedState extends ConsumerState<ListingsFeed> {
         Expanded(
           child: state.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, _) => Center(
+            error: (error, stack) => Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(strings.loadError),
+                  Text(
+                    error.toString(),
+                    textAlign: TextAlign.center,
+                  ),
                   TextButton(
                     onPressed: () => ref.invalidate(_feedProvider(_filter)),
                     child: Text(strings.retry),
