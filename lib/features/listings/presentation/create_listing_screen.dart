@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -17,23 +16,27 @@ import 'listing_widgets.dart';
 
 class CreateListingScreen extends ConsumerWidget {
   const CreateListingScreen({super.key, this.listingId});
+
   final String? listingId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final id = listingId;
     if (id == null) return const _ListingEditor();
+
     final state = ref.watch(listingProvider(id));
+
     return state.when(
       data: (listing) =>
           listing != null &&
-              listing.userId == ref.watch(listingsProvider).value?.userId &&
-              listing.status != ListingStatus.deleting
-          ? _ListingEditor(key: ValueKey(id), existing: listing)
-          : ListingPageState(
-              title: AppLocalizations.of(context)!.editListing,
-              text: AppLocalizations.of(context)!.listingUnavailable,
-            ),
+                  listing.userId ==
+                      ref.watch(listingsProvider).value?.userId &&
+                  listing.status != ListingStatus.deleting
+              ? _ListingEditor(key: ValueKey(id), existing: listing)
+              : ListingPageState(
+                  title: AppLocalizations.of(context)!.editListing,
+                  text: AppLocalizations.of(context)!.listingUnavailable,
+                ),
       error: (_, _) => ListingPageState(
         title: AppLocalizations.of(context)!.editListing,
         text: AppLocalizations.of(context)!.loadError,
@@ -46,6 +49,7 @@ class CreateListingScreen extends ConsumerWidget {
 
 class _ListingEditor extends ConsumerStatefulWidget {
   const _ListingEditor({super.key, this.existing});
+
   final Listing? existing;
 
   @override
@@ -68,12 +72,14 @@ enum _Field {
 class _ListingEditorState extends ConsumerState<_ListingEditor> {
   final _form = GlobalKey<FormState>();
   final _picker = ImagePicker();
+
   late final Map<_Field, TextEditingController> _fields;
   late ListingType _type;
   late String? _house, _heating;
   late DateTime? _date;
   late bool _furnished, _smoking, _pets, _wifi, _balcony;
   late List<ListingPhoto> _photos;
+
   int _cover = 0;
   bool _busy = false;
   bool _picking = false;
@@ -83,8 +89,10 @@ class _ListingEditorState extends ConsumerState<_ListingEditor> {
   @override
   void initState() {
     super.initState();
+
     final listing = widget.existing;
     final current = listing?.form;
+
     final values = {
       _Field.title: current?.title,
       _Field.description: current?.description,
@@ -97,10 +105,12 @@ class _ListingEditorState extends ConsumerState<_ListingEditor> {
       _Field.occupants: current?.currentOccupants,
       _Field.desired: current?.desiredRoommates ?? 1,
     };
+
     _fields = {
       for (final field in _Field.values)
         field: TextEditingController(text: values[field]?.toString() ?? ''),
     };
+
     _type = current?.type ?? ListingType.room;
     _house = current?.houseType;
     _heating = current?.heating;
@@ -110,7 +120,9 @@ class _ListingEditorState extends ConsumerState<_ListingEditor> {
     _pets = current?.petsAllowed ?? false;
     _wifi = current?.wifi ?? false;
     _balcony = current?.balcony ?? false;
+
     _photos = [...?listing?.photos];
+
     _cover = math.max(
       0,
       _photos.indexWhere((photo) => photo.url == listing?.coverUrl),
@@ -125,34 +137,49 @@ class _ListingEditorState extends ConsumerState<_ListingEditor> {
     super.dispose();
   }
 
-  void _message(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void _message(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text)),
+    );
+  }
 
   Future<void> _pick(bool camera) async {
     if (_picking || _busy || _photos.length >= 10) return;
+
     final strings = AppLocalizations.of(context)!;
     setState(() => _picking = true);
+
     try {
       final files = <XFile>[];
+
       if (camera) {
         final picked = await _picker.pickImage(source: ImageSource.camera);
         if (picked != null) files.add(picked);
       } else {
-        files.addAll(await _picker.pickMultiImage(limit: 10 - _photos.length));
+        files.addAll(
+          await _picker.pickMultiImage(limit: 10 - _photos.length),
+        );
       }
+
       var rejected = files.length > 10 - _photos.length;
+
       for (final file in files.take(10 - _photos.length)) {
         final bytes = await file.length() <= 15 * 1024 * 1024
             ? await compute(compressImage, await file.readAsBytes())
             : null;
+
         if (!mounted) return;
+
         if (bytes == null) {
           rejected = true;
         } else {
           setState(() => _photos.add(ListingPhoto.local(bytes)));
         }
       }
-      if (rejected && mounted) _message(strings.photoInvalid);
+
+      if (rejected && mounted) {
+        _message(strings.photoInvalid);
+      }
     } catch (_) {
       if (mounted) _message(strings.photoInvalid);
     } finally {
@@ -162,15 +189,20 @@ class _ListingEditorState extends ConsumerState<_ListingEditor> {
 
   Future<void> _replace(int index) async {
     if (_picking || _busy || index >= _photos.length) return;
+
     final strings = AppLocalizations.of(context)!;
     setState(() => _picking = true);
+
     try {
       final file = await _picker.pickImage(source: ImageSource.gallery);
       if (file == null) return;
+
       final bytes = await file.length() <= 15 * 1024 * 1024
           ? await compute(compressImage, await file.readAsBytes())
           : null;
+
       if (!mounted) return;
+
       if (bytes == null) {
         _message(strings.photoInvalid);
       } else if (index < _photos.length) {
@@ -184,21 +216,27 @@ class _ListingEditorState extends ConsumerState<_ListingEditor> {
   }
 
   String _text(_Field field) => _fields[field]!.text.trim();
+
   int? _number(_Field field) => int.tryParse(_text(field));
 
   Future<void> _save(FirebaseListingsRepository repository) async {
     if (_busy || _picking || !_form.currentState!.validate()) return;
+
     final strings = AppLocalizations.of(context)!;
     final date = _date;
+
     if (date == null) {
       _message(strings.listingRequired);
       return;
     }
+
     final hasHome = _type != ListingType.rentTogether;
+
     setState(() {
       _busy = true;
       _progress = null;
     });
+
     try {
       final id = await repository.save(
         (
@@ -232,16 +270,14 @@ class _ListingEditorState extends ConsumerState<_ListingEditor> {
           if (mounted) setState(() => _progress = value);
         },
       );
+
       if (!mounted) return;
+
       _message(strings.listingSaved);
       context.go('/account/listings/$id');
     } catch (error) {
       if (mounted) {
-        _message(
-          error is CloudinaryException
-              ? strings.photoUploadFailed
-              : strings.listingSaveFailed,
-        );
+        _message(error.toString());
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -253,17 +289,21 @@ class _ListingEditorState extends ConsumerState<_ListingEditor> {
     final strings = AppLocalizations.of(context)!;
     final backend = ref.watch(listingsProvider);
     final repository = backend.value;
+
     final title = widget.existing == null
         ? strings.createListing
         : strings.editListing;
+
     if (repository == null) {
       return ListingPageState(
         title: title,
         text: backend.isLoading ? null : strings.listingUnavailable,
       );
     }
+
     final hasHome = _type != ListingType.rentTogether;
     final busy = _busy || _picking;
+
     final controls = <Widget>[
       DropdownButtonFormField<ListingType>(
         initialValue: _type,
@@ -315,7 +355,8 @@ class _ListingEditorState extends ConsumerState<_ListingEditor> {
               ),
           ],
           onChanged: busy ? null : (value) => setState(() => _house = value),
-          validator: (value) => value == null ? strings.listingRequired : null,
+          validator: (value) =>
+              value == null ? strings.listingRequired : null,
         ),
         _field(
           _Field.occupants,
@@ -351,8 +392,10 @@ class _ListingEditorState extends ConsumerState<_ListingEditor> {
                   lastDate: DateTime(now.year + 3, now.month, now.day),
                   initialDate: _date ?? now,
                 );
-                if (mounted && selected != null)
+
+                if (mounted && selected != null) {
                   setState(() => _date = selected);
+                }
               },
       ),
       if (hasHome)
@@ -419,7 +462,8 @@ class _ListingEditorState extends ConsumerState<_ListingEditor> {
                       IconButton(
                         tooltip: strings.replacePhoto,
                         icon: const Icon(Icons.swap_horiz),
-                        onPressed: busy || _picking ? null : () => _replace(index),
+                        onPressed:
+                            busy ? null : () => _replace(index),
                       ),
                       IconButton(
                         tooltip: strings.removePhoto,
@@ -427,10 +471,10 @@ class _ListingEditorState extends ConsumerState<_ListingEditor> {
                         onPressed: busy
                             ? null
                             : () => setState(() {
-                                _photos.removeAt(index);
-                                if (index == _cover) _cover = 0;
-                                if (index < _cover) _cover--;
-                              }),
+                                  _photos.removeAt(index);
+                                  if (index == _cover) _cover = 0;
+                                  if (index < _cover) _cover--;
+                                }),
                       ),
                     ],
                   ),
@@ -469,6 +513,7 @@ class _ListingEditorState extends ConsumerState<_ListingEditor> {
         ),
       ),
     ];
+
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
@@ -507,6 +552,7 @@ class _ListingEditorState extends ConsumerState<_ListingEditor> {
     int lines = 1,
   }) {
     final strings = AppLocalizations.of(context)!;
+
     return TextFormField(
       key: ValueKey(key),
       controller: _fields[key],
@@ -525,18 +571,27 @@ class _ListingEditorState extends ConsumerState<_ListingEditor> {
       decoration: InputDecoration(labelText: label),
       validator: (value) {
         final text = value?.trim() ?? '';
-        if (text.isEmpty) return required ? strings.listingRequired : null;
+
+        if (text.isEmpty) {
+          return required ? strings.listingRequired : null;
+        }
+
         if (minimum != null &&
             parseListingNumber(text, minimum: minimum, maximum: limit) ==
                 null) {
           return strings.listingInvalidNumber;
         }
+
         return null;
       },
     );
   }
 
-  Widget _toggle(String label, bool value, void Function(bool) update) =>
+  Widget _toggle(
+    String label,
+    bool value,
+    void Function(bool) update,
+  ) =>
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: Text(label),
